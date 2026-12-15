@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>找不同小游戏</title>
+<style>
+  :root{
+    --bg:#dceef5; --bg2:#bfe0ec; --card:#ffffff; --ink:#17323f; --muted:#5b7684;
+    --accent:#0e7c86; --accent-ink:#ffffff; --accent2:#ff7a59; --gold:#f5b301;
+    --line:#c9dde6; --chip:#eef6f9; --good:#1d9e6c; --bad:#e5484d;
+    --shadow:0 10px 30px rgba(20,60,80,.16);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d2233; --bg2:#0a1a29; --card:#14304a; --ink:#eaf4f9; --muted:#9db8c7;
+      --accent:#2bb3a3; --accent-ink:#06231f; --accent2:#ff8a66; --gold:#ffc233;
+      --line:#21465f; --chip:#183a54; --good:#3ecf8e; --bad:#ff6b6b;
+      --shadow:0 10px 30px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; color:var(--ink);
+    font-family:ui-rounded,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    background:linear-gradient(180deg,var(--bg),var(--bg2));
+    min-height:100vh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{max-width:1120px;margin:0 auto;padding:18px 16px 34px}
+  .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+  h1{font-size:clamp(22px,4vw,32px);margin:0;letter-spacing:.02em}
+  h1 .dot{color:var(--accent2)}
+  .sub{color:var(--muted);margin:4px 0 0;font-size:14px}
+  .offline{font-size:12px;color:var(--muted);border:1px solid var(--line);background:var(--chip);
+    padding:6px 10px;border-radius:999px;white-space:nowrap}
+  .levels{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 12px}
+  .level-btn{
+    appearance:none;border:2px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:14px;padding:9px 14px;min-height:44px;cursor:pointer;text-align:left;
+    font:inherit;font-weight:700;font-size:15px;line-height:1.25;transition:border-color .15s,transform .1s;
+  }
+  .level-btn small{display:block;font-weight:500;color:var(--muted);font-size:12px;margin-top:1px}
+  .level-btn:hover{border-color:var(--accent)}
+  .level-btn:active{transform:scale(.98)}
+  .level-btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .level-btn[aria-pressed="true"] small{color:inherit;opacity:.85}
+  .level-btn .done{color:var(--gold);font-weight:800}
+  .hud{
+    display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-bottom:12px;
+  }
+  .stat{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:7px 14px;min-width:92px;box-shadow:var(--shadow);
+  }
+  .stat .k{font-size:12px;color:var(--muted)}
+  .stat .v{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+  .stat .v small{font-size:13px;color:var(--muted);font-weight:600}
+  .spacer{flex:1}
+  .btn{
+    appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    border-radius:14px;padding:9px 16px;min-height:44px;cursor:pointer;font:inherit;
+    font-weight:700;font-size:15px;box-shadow:var(--shadow);transition:transform .1s,border-color .15s;
+  }
+  .btn:hover{border-color:var(--accent)}
+  .btn:active{transform:scale(.97)}
+  .btn.primary{background:var(--accent2);border-color:var(--accent2);color:#fff}
+  .btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+  .progress{display:flex;gap:7px;align-items:center;margin:2px 2px 12px;min-height:18px}
+  .progress .label{font-size:13px;color:var(--muted);margin-right:2px}
+  .pip{width:16px;height:16px;border-radius:50%;border:2px solid var(--accent);background:transparent;transition:background .2s,transform .2s}
+  .pip.on{background:var(--good);border-color:var(--good);transform:scale(1.12)}
+  .msg{min-height:22px;font-size:14px;color:var(--muted);margin:0 2px 10px}
+  .msg b{color:var(--ink)}
+  .msg .err{color:var(--bad);font-weight:700}
+  .msg .ok{color:var(--good);font-weight:700}
+  .boards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .board{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:10px;box-shadow:var(--shadow)}
+  .board .tag{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px;
+    font-weight:800;font-size:14px}
+  .board .tag span:last-child{color:var(--muted);font-weight:500;font-size:12px}
+  .scene{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:4/3;cursor:crosshair;
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;background:#bfe3f2}
+  .scene svg{display:block;width:100%;height:100%}
+  .scene.shake{animation:shake .35s}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+  .ring{
+    position:absolute;width:11%;aspect-ratio:1;border:3px solid var(--good);border-radius:50%;
+    transform:translate(-50%,-50%);pointer-events:none;
+    box-shadow:0 0 0 2px rgba(255,255,255,.85),inset 0 0 0 2px rgba(255,255,255,.5);
+    animation:pop .35s cubic-bezier(.2,1.6,.4,1);
+  }
+  .ring::after{content:"✓";position:absolute;right:-9px;top:-13px;width:20px;height:20px;border-radius:50%;
+    background:var(--good);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;
+    box-shadow:0 2px 6px rgba(0,0,0,.25)}
+  @keyframes pop{from{transform:translate(-50%,-50%) scale(.4);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+  .ring.hint{border-color:var(--gold);animation:hintpulse .55s ease-in-out 3}
+  .ring.hint::after{display:none}
+  @keyframes hintpulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.45)}}
+  .xmark{position:absolute;transform:translate(-50%,-50%);color:var(--bad);font-size:30px;font-weight:900;
+    pointer-events:none;text-shadow:0 0 4px #fff,0 0 4px #fff;animation:xfade .7s forwards}
+  @keyframes xfade{0%{opacity:1;transform:translate(-50%,-50%) scale(1.3)}100%{opacity:0;transform:translate(-50%,-70%) scale(.9)}}
+  .veil{position:absolute;inset:0;display:none;place-items:center;background:rgba(10,30,45,.55);
+    backdrop-filter:blur(7px);color:#fff;font-weight:800;font-size:20px;letter-spacing:.1em}
+  .paused .veil{display:grid}
+  .howto{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:13px 16px;font-size:14px;color:var(--muted);line-height:1.7;box-shadow:var(--shadow)}
+  .howto b{color:var(--ink)}
+  .overlay{position:fixed;inset:0;display:none;place-items:center;background:rgba(8,25,38,.55);
+    z-index:20;padding:18px;overflow:hidden}
+  .overlay.show{display:grid}
+  .win{background:var(--card);color:var(--ink);border-radius:24px;padding:28px 26px;max-width:400px;width:100%;
+    text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.35);animation:pop .4s cubic-bezier(.2,1.5,.4,1);position:relative;z-index:2}
+  .win h2{margin:6px 0 4px;font-size:28px}
+  .stars{font-size:40px;letter-spacing:8px;color:var(--gold);line-height:1}
+  .stars .off{color:var(--line)}
+  .win .rows{margin:16px 0;text-align:left;font-size:15px}
+  .win .rows div{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px dashed var(--line)}
+  .win .rows div:last-child{border-bottom:none}
+  .win .rows b{font-variant-numeric:tabular-nums}
+  .win .actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .confetti{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;z-index:1;
+    animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:.9}}
+  @media (max-width:680px){
+    .boards{grid-template-columns:1fr;gap:12px}
+    .stat{min-width:0;flex:1 1 22%;padding:7px 10px}
+    .stat .v{font-size:18px}
+    .level-btn{flex:1 1 30%;padding:8px 10px;font-size:14px}
+    .btn{padding:9px 13px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .scene.shake,.ring,.win{animation:none}
+    .confetti{display:none}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <div>
+      <h1>找不同<span class="dot">.</span></h1>
+      <p class="sub">两幅图看着一样，其实藏了几处小变化。点任意一幅，把它们全找出来。</p>
+    </div>
+    <span class="offline">离线可玩 · 无需联网</span>
+  </div>
+
+  <div class="levels" id="levels" role="group" aria-label="选择关卡"></div>
+
+  <div class="hud">
+    <div class="stat"><div class="k">已找到</div><div class="v"><span id="foundN">0</span><small> / <span id="totalN">5</span></small></div></div>
+    <div class="stat"><div class="k">用时</div><div class="v" id="timeV">0:00</div></div>
+    <div class="stat"><div class="k">失误</div><div class="v" id="missV">0</div></div>
+    <div class="stat"><div class="k">分数</div><div class="v" id="scoreV">0</div></div>
+    <div class="spacer"></div>
+    <button class="btn" id="hintBtn" type="button">提示（3）</button>
+    <button class="btn" id="pauseBtn" type="button">暂停</button>
+    <button class="btn" id="soundBtn" type="button" aria-pressed="true">声音：开</button>
+    <button class="btn" id="restartBtn" type="button">重开</button>
+  </div>
+
+  <div class="progress" id="progress"><span class="label">进度</span></div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+
+  <div class="boards" id="boards">
+    <section class="board">
+      <div class="tag"><span>原图</span><span>A</span></div>
+      <div class="scene" id="sceneA" role="img" aria-label="原图，点击你认为不同的地方"></div>
+    </section>
+    <section class="board">
+      <div class="tag"><span>找不同</span><span>B</span></div>
+      <div class="scene" id="sceneB" role="img" aria-label="对比图，点击你认为不同的地方"></div>
+    </section>
+  </div>
+
+  <div class="howto">
+    <b>玩法：</b>点中一处不同得 100 分，两幅图会同时圈出来；点错扣 20 分并记一次失误。
+    每关有 3 次提示，提示会闪烁一处还没找到的不同（扣 30 分）。找得越快、失误越少，过关星星越多。
+  </div>
+</main>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <div class="win">
+    <div class="stars" id="stars">★★★</div>
+    <h2 id="winTitle">全部找到了！</h2>
+    <p class="sub" id="winSub"></p>
+    <div class="rows">
+      <div><span>用时</span><b id="winTime">0:00</b></div>
+      <div><span>失误</span><b id="winMiss">0 次</b></div>
+      <div><span>用了提示</span><b id="winHint">0 次</b></div>
+      <div><span>本关得分</span><b id="winScore">0</b></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="againBtn" type="button">再玩一次</button>
+      <button class="btn primary" id="nextBtn" type="button">下一关 →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ 场景绘制：v=0 原图，v=1 对比图，不同点在各关 diffs 里登记 ============ */
+function cloud(x,y,s,fill){
+  return '<g fill="'+fill+'"><ellipse cx="'+x+'" cy="'+y+'" rx="'+(34*s)+'" ry="'+(15*s)+'"/>'
+    +'<ellipse cx="'+(x-24*s)+'" cy="'+(y+5*s)+'" rx="'+(22*s)+'" ry="'+(11*s)+'"/>'
+    +'<ellipse cx="'+(x+25*s)+'" cy="'+(y+5*s)+'" rx="'+(24*s)+'" ry="'+(12*s)+'"/></g>';
+}
+function pine(x,y,s,fill){
+  return '<g><rect x="'+(x-3*s)+'" y="'+(y-14*s)+'" width="'+(6*s)+'" height="'+(16*s)+'" fill="#5b3a29"/>'
+    +'<polygon points="'+x+','+(y-78*s)+' '+(x-24*s)+','+(y-34*s)+' '+(x+24*s)+','+(y-34*s)+'" fill="'+fill+'"/>'
+    +'<polygon points="'+x+','+(y-58*s)+' '+(x-28*s)+','+(y-12*s)+' '+(x+28*s)+','+(y-12*s)+'" fill="'+fill+'"/></g>';
+}
+
+function sceneBeach(v){
+  var id="b"+v, rays="", i, a;
+  for(i=0;i<8;i++){ a=i*Math.PI/4;
+    rays+='<line x1="'+(330+Math.cos(a)*36)+'" y1="'+(55+Math.sin(a)*36)+'" x2="'+(330+Math.cos(a)*47)+'" y2="'+(55+Math.sin(a)*47)+'" stroke="#ffb703" stroke-width="5" stroke-linecap="round"/>';
+  }
+  var waves="";
+  [168,190,212].forEach(function(y,r){
+    for(var x=14+r*26;x<400;x+=64)
+      waves+='<path d="M'+x+','+y+' q10,-7 20,0 q10,7 20,0" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="3" stroke-linecap="round"/>';
+  });
+  return '<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
+  +'<defs><linearGradient id="sky'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd4f2"/><stop offset="1" stop-color="#dff5fd"/></linearGradient>'
+  +'<linearGradient id="sea'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b9aaa"/><stop offset="1" stop-color="#0e7c86"/></linearGradient></defs>'
+  +'<rect width="400" height="160" fill="url(#sky'+id+')"/>'
+  + rays
+  +'<circle cx="330" cy="55" r="29" fill="#ffd93d"/>'
+  + (v===0
+      ? '<g><ellipse cx="318" cy="52" rx="10" ry="8" fill="#17323f"/><ellipse cx="342" cy="52" rx="10" ry="8" fill="#17323f"/><rect x="326" y="49" width="8" height="4" fill="#17323f"/><path d="M320,68 q10,7 20,0" fill="none" stroke="#b97e10" stroke-width="3" stroke-linecap="round"/></g>'
+      : '<g fill="#17323f"><circle cx="320" cy="50" r="3.2"/><circle cx="340" cy="50" r="3.2"/></g><path d="M320,66 q10,8 20,0" fill="none" stroke="#b97e10" stroke-width="3" stroke-linecap="round"/>')
+  + cloud(92,48,1,"#ffffff") + cloud(212,34,.75,"rgba(255,255,255,.9)")
+  +'<g fill="none" stroke="#3d6e80" stroke-width="2.6" stroke-linecap="round"><path d="M150,72 q7,-7 14,0 q7,-7 14,0"/><path d="M262,92 q6,-6 12,0 q6,-6 12,0"/></g>'
+  +'<rect y="152" width="400" height="78" fill="url(#sea'+id+')"/>' + waves
+  +'<path d="M0,228 Q120,214 240,226 T400,222 L400,300 L0,300 Z" fill="#f7dd9a"/>'
+  /* 灯塔 */
+  +'<g><ellipse cx="62" cy="232" rx="42" ry="13" fill="#8d9aa5"/><ellipse cx="38" cy="226" rx="20" ry="10" fill="#a7b4bd"/>'
+  +'<polygon points="47,228 53,112 77,112 83,228" fill="#ffffff"/>'
+  +'<polygon points="50,196 80,196 82,220 48,220" fill="#e5484d"/><polygon points="52,150 78,150 79,172 51,172" fill="#e5484d"/>'
+  +'<rect x="50" y="106" width="30" height="8" rx="2" fill="#17323f"/>'
+  +'<rect x="54" y="84" width="22" height="23" fill="#ffe9a8" stroke="#17323f" stroke-width="3"/>'
+  +'<circle cx="65" cy="95" r="7" fill="'+(v===0?"#ffb703":"#9aa5b1")+'"/>'
+  +'<polygon points="49,84 65,66 81,84" fill="#e5484d"/><rect x="60" y="196" width="11" height="18" rx="5" fill="#17323f"/></g>'
+  /* 小船 */
+  +'<g><line x1="215" y1="124" x2="215" y2="192" stroke="#7a4a21" stroke-width="4"/>'
+  +(v===0?'<polygon points="215,124 237,132 215,141" fill="#e5484d"/>':'')
+  +'<polygon points="219,132 219,184 252,184" fill="#ffffff"/>'
+  +'<polygon points="211,140 211,184 188,184" fill="#ffe3ec"/>'
+  +'<path d="M178,192 L258,192 L244,212 L192,212 Z" fill="#8a5a2b"/><rect x="178" y="188" width="80" height="7" rx="3" fill="#6d431d"/></g>'
+  /* 遮阳伞 + 毯子 */
+  +'<g><line x1="308" y1="216" x2="316" y2="272" stroke="#7a4a21" stroke-width="4" stroke-linecap="round"/>'
+  +'<path d="M252,220 A56,30 0 0 1 364,220 Q350,208 336,220 Q322,208 308,220 Q294,208 280,220 Q266,208 252,220 Z" fill="#ff6b6b"/>'
+  +'<path d="M308,190 L280,220 Q294,208 308,220 Z" fill="'+(v===0?"#0e7c86":"#7b5ea7")+'"/>'
+  +'<path d="M308,190 L336,220 Q322,208 308,220 Z" fill="#ffffff" opacity=".85"/>'
+  +'<g transform="rotate(-8 300 282)"><rect x="264" y="272" width="72" height="20" rx="4" fill="#4dabf7"/><rect x="264" y="279" width="72" height="5" fill="#ffffff"/></g></g>'
+  /* 沙滩球 / 水桶 */
+  +'<g><circle cx="168" cy="268" r="15" fill="#ffffff"/><path d="M168,253 A15,15 0 0 1 168,283 A8,15 0 0 0 168,253" fill="#ff6b6b"/><path d="M168,253 A15,15 0 0 0 168,283 A8,15 0 0 1 168,253" fill="#ffd93d"/></g>'
+  +'<g><path d="M196,258 L222,258 L218,282 L200,282 Z" fill="#0e7c86"/><path d="M196,258 Q209,242 222,258" fill="none" stroke="#17323f" stroke-width="3"/></g>'
+  /* 海星（不同点） */
+  +(v===0?'<g fill="#ff9f43"><path d="M118,244 L124,256 L137,257 L127,265 L130,278 L118,270 L106,278 L109,265 L99,257 L112,256 Z"/><circle cx="118" cy="262" r="2.4" fill="#e07b1f"/><circle cx="112" cy="258" r="1.8" fill="#e07b1f"/><circle cx="124" cy="258" r="1.8" fill="#e07b1f"/></g>'
+          :'<g fill="#f2c879"><circle cx="106" cy="266" r="2.4"/><circle cx="126" cy="272" r="2"/><circle cx="116" cy="256" r="1.8"/></g>')
+  /* 螃蟹 */
+  +'<g><ellipse cx="362" cy="272" rx="17" ry="11" fill="#e5484d"/><circle cx="340" cy="260" r="8" fill="#e5484d"/><circle cx="384" cy="260" r="8" fill="#e5484d"/>'
+  +'<g stroke="#c62f36" stroke-width="3" stroke-linecap="round"><path d="M348,280 l-10,6"/><path d="M376,280 l10,6"/></g>'
+  +'<line x1="356" y1="264" x2="354" y2="254" stroke="#c62f36" stroke-width="3"/><line x1="368" y1="264" x2="370" y2="254" stroke="#c62f36" stroke-width="3"/>'
+  +'<circle cx="354" cy="252" r="4" fill="#fff"/><circle cx="370" cy="252" r="4" fill="#fff"/><circle cx="354" cy="252" r="2" fill="#17323f"/><circle cx="370" cy="252" r="2" fill="#17323f"/></g>'
+  +'<g fill="#eec27a"><circle cx="60" cy="268" r="2.6"/><circle cx="240" cy="252" r="2.4"/><circle cx="88" cy="288" r="2.2"/><circle cx="352" cy="240" r="2.2"/></g>'
+  +'</svg>';
+}
+
+function sceneCamp(v){
+  var id="c"+v, stars="", i;
+  var pts=[[30,34],[76,20],[128,44],[176,24],[224,52],[262,28],[96,74],[300,76],[356,110],[44,104],[196,86],[150,66]];
+  pts.forEach(function(p,i){ stars+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(i%3===0?2.4:1.6)+'" fill="#fff7d6" opacity=".95"/>'; });
+  var bulbs="", cols=["#ffd93d","#ff8fab","#6ee7c8","#8ecae6"];
+  for(i=0;i<=10;i++){ var t=i/10, x=86+(318-86)*t, y=118+Math.sin(t*Math.PI)*34;
+    bulbs+='<circle cx="'+x+'" cy="'+(y+7)+'" r="4.4" fill="'+cols[i%4]+'"/>';
+  }
+  return '<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
+  +'<defs><linearGradient id="dusk'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#232257"/><stop offset=".65" stop-color="#5b4a8a"/><stop offset="1" stop-color="#c97b84"/></linearGradient>'
+  +'<mask id="moon'+id+'"><rect width="400" height="300" fill="#000"/><circle cx="338" cy="52" r="26" fill="#fff"/><circle cx="354" cy="43" r="22" fill="#000"/></mask></defs>'
+  +'<rect width="400" height="300" fill="url(#dusk'+id+')"/>' + stars
+  +(v===0
+    ? '<circle cx="338" cy="52" r="26" fill="#ffeeb0" mask="url(#moon'+id+')"/>'
+    : '<circle cx="338" cy="52" r="26" fill="#ffeeb0"/><circle cx="330" cy="44" r="5" fill="#f2d98c"/><circle cx="346" cy="60" r="4" fill="#f2d98c"/>')
+  +'<polygon points="0,196 84,116 150,196" fill="#3a3a6e"/><polygon points="110,196 206,104 292,196" fill="#323261"/><polygon points="252,196 336,124 400,196" fill="#3a3a6e"/>'
+  +'<polygon points="206,104 188,124 200,120 210,128 222,120" fill="#e8ecf7"/>'
+  +'<path d="M0,208 Q200,190 400,206 L400,300 L0,300 Z" fill="#1f4d3a"/>'
+  +'<path d="M0,238 Q200,222 400,236 L400,300 L0,300 Z" fill="#27634a"/>'
+  + pine(34,232,1.15,"#173f2e") + pine(368,228,1.05,"#173f2e") + pine(322,216,.8,"#1d4d38") + pine(112,220,.72,"#1d4d38")
+  /* 串灯 */
+  +'<path d="M86,118 Q202,182 318,118" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2"/>' + bulbs
+  /* 猫头鹰 */
+  +'<g><path d="M40,132 Q74,124 104,134" fill="none" stroke="#5b3a29" stroke-width="7" stroke-linecap="round"/>'
+  +'<ellipse cx="72" cy="112" rx="17" ry="20" fill="#9a6a44"/><ellipse cx="72" cy="120" rx="10" ry="12" fill="#e8cfa8"/>'
+  +'<polygon points="58,96 64,86 68,97" fill="#7d5433"/><polygon points="86,96 80,86 76,97" fill="#7d5433"/>'
+  +'<circle cx="65" cy="106" r="6" fill="#fff"/><circle cx="79" cy="106" r="6" fill="#fff"/>'
+  +'<circle cx="65" cy="106" r="3" fill="#17323f"/>'
+  +(v===0?'<circle cx="79" cy="106" r="3" fill="#17323f"/>':'<path d="M74,106 q5,4 10,0" fill="none" stroke="#17323f" stroke-width="2.6" stroke-linecap="round"/>')
+  +'<polygon points="68,112 76,112 72,118" fill="#ffb703"/></g>'
+  /* 帐篷 */
+  +'<g><polygon points="150,252 214,178 278,252" fill="#ff8c42"/>'
+  +'<polygon points="214,178 278,252 214,252" fill="#f2762e"/>'
+  +'<line x1="214" y1="178" x2="214" y2="252" stroke="#d95f1e" stroke-width="3"/>'
+  +(v===0
+    ? '<polygon points="214,204 238,252 190,252" fill="#40260f"/><polygon points="214,204 238,252 222,252" fill="#ffd93d" opacity=".9"/>'
+    : '<polygon points="214,204 238,252 190,252" fill="#0e7c86"/><line x1="214" y1="204" x2="214" y2="252" stroke="#0a5a62" stroke-width="3"/>')
+  +'<g stroke="#c9d4da" stroke-width="2"><line x1="162" y1="238" x2="138" y2="258"/><line x1="266" y1="238" x2="290" y2="258"/></g></g>'
+  /* 提灯 */
+  +'<g>'+(v===0?'<circle cx="132" cy="256" r="20" fill="#ffd93d" opacity=".35"/>':'')
+  +'<path d="M124,240 Q132,230 140,240" fill="none" stroke="#17323f" stroke-width="3"/>'
+  +'<rect x="122" y="240" width="20" height="27" rx="4" fill="'+(v===0?"#ffd93d":"#8d9aa5")+'" stroke="#17323f" stroke-width="3"/>'
+  +'<line x1="122" y1="249" x2="142" y2="249" stroke="#17323f" stroke-width="2"/></g>'
+  /* 篝火 */
+  +'<g><ellipse cx="312" cy="272" rx="34" ry="9" fill="#173f2e"/>'
+  +(v===0
+    ? '<path d="M312,208 Q334,238 326,260 Q312,274 298,260 Q290,238 312,208 Z" fill="#ff7b33"/><path d="M312,230 Q326,248 320,262 Q312,270 304,262 Q298,248 312,230 Z" fill="#ffb703"/>'
+    : '<path d="M312,238 Q326,254 320,264 Q312,272 304,264 Q298,254 312,238 Z" fill="#ff7b33"/><path d="M312,250 Q320,260 316,266 Q312,270 308,266 Q304,260 312,250 Z" fill="#ffb703"/>')
+  +'<g stroke="#7a4a21" stroke-width="8" stroke-linecap="round"><line x1="288" y1="272" x2="336" y2="262"/><line x1="336" y1="274" x2="290" y2="262"/></g>'
+  +'<g fill="#ffd93d"><circle cx="298" cy="226" r="2.4"/><circle cx="326" cy="216" r="2"/><circle cx="314" cy="200" r="1.8"/></g></g>'
+  /* 蘑菇 */
+  +'<g><rect x="88" y="268" width="11" height="16" rx="4" fill="#f3e5cf"/>'
+  +'<path d="M74,270 A20,15 0 0 1 114,270 Z" fill="'+(v===0?"#e5484d":"#7b5ea7")+'"/>'
+  +'<g fill="#ffffff"><circle cx="86" cy="260" r="3"/><circle cx="100" cy="256" r="2.6"/><circle cx="94" cy="265" r="2.2"/></g>'
+  +'<rect x="112" y="276" width="8" height="11" rx="3" fill="#f3e5cf"/><path d="M102,278 A14,10 0 0 1 130,278 Z" fill="#e5484d"/></g>'
+  /* 兔子 */
+  +'<g><ellipse cx="356" cy="276" rx="19" ry="14" fill="#e8ecf7"/><circle cx="342" cy="264" r="11" fill="#e8ecf7"/>'
+  +'<ellipse cx="336" cy="240" rx="5" ry="15" fill="#e8ecf7"/><ellipse cx="336" cy="242" rx="2.4" ry="10" fill="#ffb3c6"/>'
+  +(v===0
+    ? '<ellipse cx="349" cy="240" rx="5" ry="15" fill="#e8ecf7"/><ellipse cx="349" cy="242" rx="2.4" ry="10" fill="#ffb3c6"/>'
+    : '<ellipse cx="360" cy="252" rx="5" ry="14" fill="#e8ecf7" transform="rotate(58 360 252)"/><ellipse cx="360" cy="252" rx="2.4" ry="9" fill="#ffb3c6" transform="rotate(58 360 252)"/>')
+  +'<circle cx="338" cy="263" r="2.2" fill="#17323f"/><circle cx="332" cy="268" r="2.2" fill="#ff8fab"/>'
+  +'<circle cx="374" cy="270" r="6" fill="#ffffff"/></g>'
+  +'<g fill="#ffe98a" opacity=".9"><circle cx="60" cy="200" r="2.2"/><circle cx="292" cy="190" r="2"/><circle cx="160" cy="160" r="1.8"/></g>'
+  +'</svg>';
+}
+
+function windows(x,y,cols,rows,dx,dy,w,h,fill){
+  var s="",r,c;
+  for(r=0;r<rows;r++)for(c=0;c<cols;c++)
+    s+='<rect x="'+(x+c*dx)+'" y="'+(y+r*dy)+'" width="'+w+'" height="'+h+'" rx="2" fill="'+fill+'"/>';
+  return s;
+}
+function sceneCafe(v){
+  var id="f"+v, stripes="", i;
+  for(i=0;i<8;i++)
+    stripes+='<path d="M'+(56+i*21)+',150 L'+(77+i*21)+',150 L'+(81+i*21)+',172 Q'+(70+i*21)+',164 '+(60+i*21)+',172 Z" fill="'
+      +(i===3?(v===0?"#0e7c86":"#ff8fab"):(i%2?"#ffffff":"#e5484d"))+'"/>';
+  var pigeon=function(x,y){return '<g><ellipse cx="'+x+'" cy="'+y+'" rx="10" ry="7" fill="#9aa5b1"/><circle cx="'+(x+9)+'" cy="'+(y-6)+'" r="4.6" fill="#7d8b99"/><polygon points="'+(x+13)+','+(y-6)+' '+(x+18)+','+(y-4)+' '+(x+13)+','+(y-3)+'" fill="#ffb703"/><path d="M'+(x-9)+','+y+' l-9,-4 l2,8 Z" fill="#7d8b99"/><line x1="'+x+'" y1="'+(y+7)+'" x2="'+x+'" y2="'+(y+12)+'" stroke="#e07b1f" stroke-width="2"/></g>';};
+  return '<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'
+  +'<defs><linearGradient id="csky'+id+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8dcf0"/><stop offset="1" stop-color="#e6f6fc"/></linearGradient></defs>'
+  +'<rect width="400" height="300" fill="url(#csky'+id+')"/>'
+  + cloud(64,36,.8,"#ffffff") + cloud(330,30,.65,"rgba(255,255,255,.9)")
+  /* 背景楼 */
+  +'<rect x="248" y="58" width="86" height="212" fill="#f2c9a0"/>'
+  + windows(260,78,3,5,24,34,15,20,"#bfe3f2")
+  +'<rect x="0" y="84" width="46" height="186" fill="#d9b8e6"/>'
+  + windows(9,102,2,4,19,38,12,18,"#eaf6fb")
+  /* 钟楼 */
+  +'<g><rect x="338" y="34" width="44" height="236" fill="#e8a87c"/><polygon points="334,36 360,10 386,36" fill="#b9552f"/>'
+  +'<circle cx="360" cy="66" r="17" fill="#ffffff" stroke="#7a4a21" stroke-width="4"/>'
+  +(v===0
+    ? '<line x1="360" y1="66" x2="352" y2="56" stroke="#17323f" stroke-width="3.4" stroke-linecap="round"/><line x1="360" y1="66" x2="368" y2="56" stroke="#17323f" stroke-width="3.4" stroke-linecap="round"/>'
+    : '<line x1="360" y1="66" x2="360" y2="54" stroke="#17323f" stroke-width="3.4" stroke-linecap="round"/><line x1="360" y1="66" x2="370" y2="66" stroke="#17323f" stroke-width="3.4" stroke-linecap="round"/>')
+  +'<circle cx="360" cy="66" r="2.6" fill="#17323f"/>'
+  + windows(350,102,1,4,0,40,20,24,"#bfe3f2")+'</g>'
+  /* 咖啡馆 */
+  +'<g><rect x="44" y="92" width="204" height="178" fill="#fdf0d5"/>'
+  +'<rect x="44" y="92" width="204" height="10" fill="#e8cfa8"/>'
+  +'<rect x="76" y="104" width="140" height="36" rx="8" fill="#17323f"/>'
+  +'<g><path d="M128,124 h22 v6 a8,8 0 0 1 -8,8 h-6 a8,8 0 0 1 -8,-8 Z" fill="#ffffff"/><path d="M150,126 q9,1 6,8" fill="none" stroke="#ffffff" stroke-width="3"/>'
+  +(v===0?'<path d="M134,118 q3,-4 0,-8 M144,118 q3,-4 0,-8" fill="none" stroke="#ffd93d" stroke-width="2.6" stroke-linecap="round"/>':'')
+  +'<text x="166" y="132" font-size="17" font-weight="800" fill="#ffd93d" font-family="inherit">CAFÉ</text></g>'
+  + stripes
+  +'<rect x="62" y="184" width="62" height="56" rx="4" fill="#bfe3f2" stroke="#8a5a2b" stroke-width="4"/>'
+  +'<line x1="93" y1="184" x2="93" y2="240" stroke="#8a5a2b" stroke-width="3"/>'
+  /* 窗台花箱 */
+  +'<g><rect x="58" y="242" width="70" height="12" rx="3" fill="#8a5a2b"/>'
+  +(v===0?'<g><circle cx="70" cy="240" r="6" fill="#ff8fab"/><circle cx="88" cy="236" r="6" fill="#e5484d"/><circle cx="106" cy="240" r="6" fill="#ffd93d"/><circle cx="79" cy="243" r="5" fill="#6abf69"/><circle cx="97" cy="243" r="5" fill="#6abf69"/><circle cx="116" cy="242" r="5" fill="#ff8fab"/></g>':'')
+  +'</g>'
+  +'<rect x="168" y="182" width="52" height="88" rx="5" fill="#0e7c86"/><rect x="176" y="190" width="36" height="34" rx="3" fill="#bfe3f2"/><circle cx="212" cy="232" r="3.6" fill="#ffd93d"/>'
+  +'<rect x="150" y="182" width="14" height="42" rx="3" fill="#bfe3f2" stroke="#8a5a2b" stroke-width="3"/></g>'
+  /* 地面 */
+  +'<rect y="270" width="400" height="30" fill="#c3ccd4"/><rect y="270" width="400" height="5" fill="#a7b4bd"/>'
+  +'<g stroke="#a7b4bd" stroke-width="2"><line x1="70" y1="275" x2="70" y2="300"/><line x1="160" y1="275" x2="160" y2="300"/><line x1="250" y1="275" x2="250" y2="300"/><line x1="340" y1="275" x2="340" y2="300"/></g>'
+  /* 小桌椅 */
+  +'<g><ellipse cx="88" cy="258" rx="24" ry="6" fill="#ffffff" stroke="#c9d4da" stroke-width="2"/><line x1="88" y1="260" x2="88" y2="282" stroke="#7d8b99" stroke-width="4"/><path d="M80,246 h13 v4 a5,5 0 0 1 -5,5 h-3 a5,5 0 0 1 -5,-5 Z" fill="#e5484d"/></g>'
+  /* 自行车 */
+  +'<g fill="none" stroke="#17323f" stroke-width="3.4"><circle cx="268" cy="262" r="17"/><circle cx="316" cy="262" r="17"/>'
+  +'<path d="M268,262 L290,238 L316,262 L286,262 L300,240 M290,238 L282,238 M300,240 L312,236" stroke="#e5484d"/></g>'
+  +'<g><path d="M306,228 L332,228 L328,246 L310,246 Z" fill="#c98d4b"/>'
+  +(v===0?'<circle cx="313" cy="226" r="5.4" fill="#ff8fab"/><circle cx="323" cy="222" r="5.4" fill="#ffd93d"/><circle cx="330" cy="227" r="4.6" fill="#e5484d"/>':'')
+  +'</g>'
+  /* 红绿灯 */
+  +'<g><line x1="384" y1="150" x2="384" y2="284" stroke="#3d4a54" stroke-width="5"/><rect x="372" y="104" width="24" height="52" rx="7" fill="#26333d"/>'
+  +'<circle cx="384" cy="116" r="7" fill="'+(v===0?"#5b2b2e":"#ff4d4d")+'"/>'
+  +'<circle cx="384" cy="130" r="7" fill="#6b5a23"/>'
+  +'<circle cx="384" cy="144" r="7" fill="'+(v===0?"#2ee66b":"#234d33")+'"/></g>'
+  /* 猫 */
+  +'<g><path d="M226,278 Q244,272 240,254" fill="none" stroke="#f29b38" stroke-width="7" stroke-linecap="round"/>'
+  +'<ellipse cx="214" cy="270" rx="15" ry="13" fill="#f7ab4d"/><circle cx="202" cy="254" r="11" fill="#f7ab4d"/>'
+  +'<polygon points="194,247 196,237 202,245" fill="#f7ab4d"/><polygon points="210,247 208,237 202,245" fill="#f7ab4d"/>'
+  +'<circle cx="198" cy="254" r="1.9" fill="#17323f"/><circle cx="207" cy="254" r="1.9" fill="#17323f"/>'
+  +'<path d="M194,262 Q202,267 211,262" fill="none" stroke="#e5484d" stroke-width="3.4"/>'
+  +(v===0?'<circle cx="203" cy="267" r="4" fill="#ffd93d" stroke="#d9a400" stroke-width="1.6"/>':'')
+  +'</g>'
+  /* 鸽子 */
+  + pigeon(138,284) + (v===0?pigeon(172,290):"") + pigeon(44,290)
+  /* 路边树 */
+  +'<g><rect x="18" y="222" width="8" height="52" fill="#7a4a21"/><circle cx="22" cy="206" r="26" fill="#4da65a"/><circle cx="6" cy="222" r="17" fill="#5cb96b"/><circle cx="38" cy="222" r="17" fill="#3f9250"/></g>'
+  +'</svg>';
+}
+
+var LEVELS=[
+  {name:"海边小镇", sub:"简单 · 5 处不同", scene:sceneBeach, diffs:[
+    {x:82.5,y:17.3,label:"太阳的墨镜不见了"},
+    {x:16.3,y:31.7,label:"灯塔的灯灭了"},
+    {x:56.3,y:44,  label:"小船的红旗不见了"},
+    {x:73.5,y:68.5,label:"遮阳伞有一块变了颜色"},
+    {x:29.5,y:87.3,label:"沙滩上的海星不见了"}
+  ]},
+  {name:"森林露营", sub:"中等 · 7 处不同", scene:sceneCamp, diffs:[
+    {x:84.5,y:17.3,label:"月亮从弯月变成了满月"},
+    {x:18,  y:35.3,label:"猫头鹰眨了一只眼"},
+    {x:53.5,y:76,  label:"帐篷门关上了，还变了颜色"},
+    {x:78,  y:78,  label:"篝火变小了"},
+    {x:33,  y:85.3,label:"提灯熄灭了"},
+    {x:23.5,y:87.3,label:"蘑菇变成了紫色"},
+    {x:88,  y:84,  label:"兔子的一只耳朵耷拉下来了"}
+  ]},
+  {name:"街角咖啡馆", sub:"困难 · 8 处不同", scene:sceneCafe, diffs:[
+    {x:90,  y:22,  label:"钟楼的时间变了"},
+    {x:34.8,y:38.3,label:"招牌上咖啡的热气不见了"},
+    {x:33.5,y:53.5,label:"遮阳棚有一条变了颜色"},
+    {x:23.3,y:80,  label:"窗台花箱里的花不见了"},
+    {x:96,  y:43.3,label:"红绿灯从绿灯变成了红灯"},
+    {x:79.8,y:75.3,label:"自行车篮子里的花不见了"},
+    {x:50.8,y:89,  label:"猫脖子上的铃铛不见了"},
+    {x:43,  y:96.7,label:"少了一只鸽子"}
+  ]}
+];
+
+/* ============ 游戏状态 ============ */
+var $=function(id){return document.getElementById(id);};
+var state=null, timerId=null, soundOn=true, audioCtx=null;
+var cleared={};
+
+function fmt(s){ return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
+
+function beep(freq,dur,type,delay){
+  if(!soundOn) return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==="suspended") audioCtx.resume();
+    var t=audioCtx.currentTime+(delay||0);
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"sine"; o.frequency.value=freq;
+    g.gain.setValueAtTime(.14,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+    o.connect(g); g.connect(audioCtx.destination); o.start(t); o.stop(t+dur);
+  }catch(e){}
+}
+function sndGood(){ beep(880,.14,"sine",0); beep(1318,.2,"sine",.09); }
+function sndBad(){ beep(196,.22,"triangle",0); }
+function sndWin(){ [523,659,784,1046].forEach(function(f,i){beep(f,.28,"sine",i*.13);}); }
+
+function buildLevelButtons(){
+  var box=$("levels"); box.innerHTML="";
+  LEVELS.forEach(function(lv,i){
+    var b=document.createElement("button");
+    b.type="button"; b.className="level-btn";
+    b.setAttribute("aria-pressed", state&&state.level===i?"true":"false");
+    b.innerHTML=(i+1)+". "+lv.name+(cleared[i]?' <span class="done">✓</span>':"")+"<small>"+lv.sub+"</small>";
+    b.addEventListener("click",function(){ startLevel(i); });
+    box.appendChild(b);
+  });
+}
+
+function startLevel(i){
+  var lv=LEVELS[i];
+  state={level:i, found:{}, foundCount:0, misses:0, hints:3, hintsUsed:0,
+         score:0, seconds:0, paused:false, finished:false};
+  $("sceneA").innerHTML=lv.scene(0)+'<div class="veil">已暂停</div>';
+  $("sceneB").innerHTML=lv.scene(1)+'<div class="veil">已暂停</div>';
+  $("boards").classList.remove("paused");
+  $("pauseBtn").textContent="暂停";
+  $("overlay").classList.remove("show");
+  buildLevelButtons();
+  renderProgress();
+  updateHud();
+  setMsg("第 "+(i+1)+" 关「"+lv.name+"」：一共 <b>"+lv.diffs.length+" 处</b>不同，开始找吧。");
+  clearInterval(timerId);
+  timerId=setInterval(function(){
+    if(state&&!state.paused&&!state.finished){ state.seconds++; $("timeV").textContent=fmt(state.seconds); }
+  },1000);
+}
+
+function renderProgress(){
+  var lv=LEVELS[state.level], box=$("progress");
+  box.innerHTML='<span class="label">进度</span>';
+  lv.diffs.forEach(function(d,i){
+    var p=document.createElement("span");
+    p.className="pip"+(state.found[i]?" on":"");
+    box.appendChild(p);
+  });
+}
+function updateHud(){
+  var lv=LEVELS[state.level];
+  $("foundN").textContent=state.foundCount;
+  $("totalN").textContent=lv.diffs.length;
+  $("timeV").textContent=fmt(state.seconds);
+  $("missV").textContent=state.misses;
+  $("scoreV").textContent=state.score;
+  $("hintBtn").textContent="提示（"+state.hints+"）";
+  $("hintBtn").disabled=state.hints<=0||state.finished;
+}
+function setMsg(html){ $("msg").innerHTML=html; }
+
+function addRing(x,y,cls,ttl){
+  ["sceneA","sceneB"].forEach(function(id){
+    var r=document.createElement("div");
+    r.className="ring"+(cls?" "+cls:"");
+    r.style.left=x+"%"; r.style.top=y+"%";
+    $(id).appendChild(r);
+    if(ttl) setTimeout(function(){ r.remove(); },ttl);
+  });
+}
+
+function onSceneClick(ev){
+  if(!state||state.paused||state.finished) return;
+  var rect=ev.currentTarget.getBoundingClientRect();
+  var x=(ev.clientX-rect.left)/rect.width*100;
+  var y=(ev.clientY-rect.top)/rect.height*100;
+  var lv=LEVELS[state.level], hit=-1, best=1e9;
+  lv.diffs.forEach(function(d,i){
+    if(state.found[i]) return;
+    var dx=x-d.x, dy=(y-d.y)*0.75; /* 纵向按 4:3 宽高比折算 */
+    var dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist<best){ best=dist; hit=i; }
+  });
+  if(hit>=0&&best<=7.5){
+    state.found[hit]=true; state.foundCount++; state.score+=100;
+    addRing(lv.diffs[hit].x,lv.diffs[hit].y);
+    sndGood();
+    var left=lv.diffs.length-state.foundCount;
+    setMsg('<span class="ok">找到了！</span>'+lv.diffs[hit].label+"。"+(left?"还剩 <b>"+left+" 处</b>。":""));
+    renderProgress(); updateHud();
+    if(left===0) winLevel();
+  }else{
+    state.misses++; state.score=Math.max(0,state.score-20);
+    sndBad();
+    var xm=document.createElement("div");
+    xm.className="xmark"; xm.textContent="✕";
+    xm.style.left=x+"%"; xm.style.top=y+"%";
+    ev.currentTarget.appendChild(xm);
+    setTimeout(function(){ xm.remove(); },720);
+    ev.currentTarget.classList.remove("shake");
+    void ev.currentTarget.offsetWidth;
+    ev.currentTarget.classList.add("shake");
+    setMsg('<span class="err">这里一样哦</span>，再仔细看看（扣 20 分）。');
+    updateHud();
+  }
+}
+
+function useHint(){
+  if(!state||state.paused||state.finished||state.hints<=0) return;
+  var lv=LEVELS[state.level];
+  var rest=lv.diffs.map(function(d,i){return i;}).filter(function(i){return !state.found[i];});
+  if(!rest.length) return;
+  var pick=rest[Math.floor(Math.random()*rest.length)];
+  state.hints--; state.hintsUsed++;
+  state.score=Math.max(0,state.score-30);
+  addRing(lv.diffs[pick].x,lv.diffs[pick].y,"hint",1750);
+  beep(1174,.18,"sine",0);
+  setMsg("提示：金色圈圈闪烁的地方藏着一处不同（扣 30 分）。");
+  updateHud();
+}
+
+function winLevel(){
+  state.finished=true;
+  clearInterval(timerId);
+  var lv=LEVELS[state.level];
+  var timeBonus=Math.max(0,300-state.seconds*2);
+  state.score+=timeBonus;
+  cleared[state.level]=true;
+  buildLevelButtons(); updateHud();
+  sndWin();
+  var stars=3;
+  if(state.misses>=3||state.hintsUsed>=2) stars=2;
+  if(state.misses>=6||state.hintsUsed>=3) stars=1;
+  $("stars").innerHTML="★★★".slice(0,stars)+'<span class="off">'+"★★★".slice(stars)+"</span>";
+  var last=state.level===LEVELS.length-1;
+  $("winTitle").textContent=last?"全部通关，火眼金睛！":"全部找到了！";
+  $("winSub").textContent="「"+lv.name+"」"+lv.diffs.length+" 处不同全部找齐"
+    +(timeBonus?"，速度奖励 +"+timeBonus+" 分。":"。");
+  $("winTime").textContent=fmt(state.seconds);
+  $("winMiss").textContent=state.misses+" 次";
+  $("winHint").textContent=state.hintsUsed+" 次";
+  $("winScore").textContent=state.score+" 分";
+  $("nextBtn").textContent=last?"回到第 1 关":"下一关 →";
+  var ov=$("overlay");
+  ov.querySelectorAll(".confetti").forEach(function(c){c.remove();});
+  var colors=["#ff6b6b","#ffd93d","#2bb3a3","#4dabf7","#ff8fab"];
+  for(var i=0;i<46;i++){
+    var c=document.createElement("span");
+    c.className="confetti";
+    c.style.left=Math.random()*100+"%";
+    c.style.background=colors[i%colors.length];
+    c.style.animationDuration=(1.6+Math.random()*1.6)+"s";
+    c.style.animationDelay=(Math.random()*.5)+"s";
+    ov.appendChild(c);
+  }
+  setTimeout(function(){ ov.classList.add("show"); },650);
+}
+
+$("sceneA").addEventListener("click",onSceneClick);
+$("sceneB").addEventListener("click",onSceneClick);
+$("hintBtn").addEventListener("click",useHint);
+$("restartBtn").addEventListener("click",function(){ startLevel(state.level); });
+$("againBtn").addEventListener("click",function(){ startLevel(state.level); });
+$("nextBtn").addEventListener("click",function(){
+  startLevel((state.level+1)%LEVELS.length);
+});
+$("pauseBtn").addEventListener("click",function(){
+  if(!state||state.finished) return;
+  state.paused=!state.paused;
+  $("boards").classList.toggle("paused",state.paused);
+  this.textContent=state.paused?"继续":"暂停";
+  setMsg(state.paused?"已暂停，画面已遮住，计时停止。":"继续找吧。");
+});
+$("soundBtn").addEventListener("click",function(){
+  soundOn=!soundOn;
+  this.textContent="声音："+(soundOn?"开":"关");
+  this.setAttribute("aria-pressed",soundOn?"true":"false");
+  if(soundOn) beep(880,.12,"sine",0);
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="h"||e.key==="H") useHint();
+  if(e.key==="r"||e.key==="R") startLevel(state.level);
+});
+
+startLevel(0);
+</script>
+</body>
+</html>
