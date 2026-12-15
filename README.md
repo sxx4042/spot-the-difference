@@ -18,22 +18,21 @@ then http://localhost:8080).
 
 Two near-identical pictures sit side by side. Click a difference on either picture:
 both pictures get a green ring marker, you score 100 points, and the counter shows
-how many remain. A wrong click costs 20 points and counts as a miss. Each level has
-3 hints (a hint flashes one unfound difference, −30 points). Finish faster with
-fewer misses and hints to earn up to 3 stars. Keys: `H` hint, `R` restart.
+how many remain. A wrong click costs 25 points and counts as a miss. Hints (3 total) flash one
+unfound difference for −50 points. Finish faster for a time bonus.
 
 ## Levels
 
-1. **Seaside Town** — easy, 5 differences (the sun's sunglasses, the lighthouse
-   lamp, the boat's flag, a beach umbrella panel, a starfish)
-2. **Forest Camp** — medium, 7 differences (crescent vs full moon, a winking owl,
-   the tent door, the campfire, a lantern, a mushroom, a rabbit's ear)
-3. **Corner Café** — hard, 8 differences (the clock tower time, coffee steam, the
-   awning, window-box flowers, the traffic light, bicycle-basket flowers, the
-   cat's bell, a missing pigeon)
+Three hand-drawn SVG scenes, 5 differences each:
 
-Timer, score, miss counter, progress pips, pause screen, sound toggle and a
-star-rated level-complete summary are all included.
+1. **Park Picnic** — a bird, the kite, an apple, the dog's spot, a flower
+2. **Underwater Reef** — the big fish's fin, a little fish, the jellyfish,
+   a bubble, the treasure gem
+3. **Night Campsite** — the moon, the owl, the tent window, the marshmallow,
+   the lantern
+
+Timer, score, miss counter, found pips, hints, restart, sound toggle and a
+level-complete summary are all included.
 
 ## Layout
 
